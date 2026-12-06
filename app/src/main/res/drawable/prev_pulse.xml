@@ -1,0 +1,8 @@
+<animated-vector xmlns:android="http://schemas.android.com/apk/res/android" xmlns:aapt="http://schemas.android.com/aapt" android:drawable="@drawable/prev_layers">
+    <target android:name="nudge"><aapt:attr name="android:animation">
+        <set android:ordering="sequentially"><objectAnimator android:propertyName="translateX" android:valueFrom="0" android:valueTo="-1.3" android:valueType="floatType" android:duration="70" android:startOffset="0" android:interpolator="@android:interpolator/fast_out_slow_in"/><objectAnimator android:propertyName="translateX" android:valueFrom="-1.3" android:valueTo="0" android:valueType="floatType" android:duration="140" android:startOffset="0" android:interpolator="@android:interpolator/fast_out_slow_in"/></set>
+    </aapt:attr></target>
+    <target android:name="trail"><aapt:attr name="android:animation">
+        <set android:ordering="sequentially"><objectAnimator android:propertyName="fillAlpha" android:valueFrom="0" android:valueTo="0.5" android:valueType="floatType" android:duration="70" android:startOffset="0" android:interpolator="@android:interpolator/fast_out_slow_in"/><objectAnimator android:propertyName="fillAlpha" android:valueFrom="0.5" android:valueTo="0" android:valueType="floatType" android:duration="140" android:startOffset="0" android:interpolator="@android:interpolator/fast_out_slow_in"/></set>
+    </aapt:attr></target>
+</animated-vector>

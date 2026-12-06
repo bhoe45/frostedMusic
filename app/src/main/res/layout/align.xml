@@ -1,0 +1,6 @@
+<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android" android:id="@+id/align" android:layout_width="match_parent" android:layout_height="match_parent">
+ <TextView android:layout_width="10dp" android:layout_height="10dp" android:layout_gravity="left|center_vertical" android:background="#FA13B1"/>
+ <TextView android:layout_width="10dp" android:layout_height="10dp" android:layout_gravity="right|center_vertical" android:background="#13EAC9"/>
+ <TextView android:layout_width="10dp" android:layout_height="10dp" android:layout_gravity="top|center_horizontal" android:background="#CDE913"/>
+ <TextView android:layout_width="10dp" android:layout_height="10dp" android:layout_gravity="bottom|center_horizontal" android:background="#5140FA"/>
+</FrameLayout>

@@ -1,0 +1,8 @@
+<animated-vector xmlns:android="http://schemas.android.com/apk/res/android" xmlns:aapt="http://schemas.android.com/aapt" android:drawable="@drawable/pause">
+    <target android:name="left"><aapt:attr name="android:animation">
+        <objectAnimator android:propertyName="pathData" android:valueFrom="M5,4 Q5,3 6,3 L9,3 Q10,3 10,4 L10,20 Q10,21 9,21 L6,21 Q5,21 5,20 Z" android:valueTo="M5,4 Q5,2.3 6.4,3.1 L12,6.3 Q12,6.3 12,6.3 L12,17.7 Q12,17.7 12,17.7 L6.4,20.9 Q5,21.7 5,20 Z" android:valueType="pathType" android:duration="200" android:startOffset="0" android:interpolator="@android:interpolator/fast_out_slow_in"/>
+    </aapt:attr></target>
+    <target android:name="right"><aapt:attr name="android:animation">
+        <objectAnimator android:propertyName="pathData" android:valueFrom="M14,4 Q14,3 15,3 L18,3 Q19,3 19,4 L19,20 Q19,21 18,21 L15,21 Q14,21 14,20 Z" android:valueTo="M12,6.3 Q12,6.3 12,6.3 L20.7,11.2 Q22.1,12 20.7,12.8 L12,17.7 Q12,17.7 12,17.7 L12,12 Q12,12 12,12 Z" android:valueType="pathType" android:duration="200" android:startOffset="0" android:interpolator="@android:interpolator/fast_out_slow_in"/>
+    </aapt:attr></target>
+</animated-vector>

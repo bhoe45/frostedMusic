@@ -1,0 +1,19 @@
+<merge xmlns:android="http://schemas.android.com/apk/res/android">
+  <FrameLayout android:layout_width="match_parent" android:layout_height="wrap_content">
+    <ViewFlipper android:layout_width="match_parent" android:layout_height="wrap_content" android:id="@+id/old_text_switch" android:animateFirstView="true" android:inAnimation="@anim/text_old">
+      <FrameLayout android:layout_width="match_parent" android:layout_height="wrap_content" />
+      <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="vertical">
+        <TextView android:id="@+id/old_title" android:layout_width="match_parent" android:layout_height="wrap_content" android:textSize="16sp" android:textStyle="bold" android:textColor="#ffffff" android:singleLine="true" android:ellipsize="end" android:text="Frosted Music" android:layout_marginTop="8dp" android:includeFontPadding="false" android:importantForAccessibility="no" />
+        <TextView android:id="@+id/old_artist" android:layout_width="match_parent" android:layout_height="wrap_content" android:textSize="13sp" android:textColor="#dde1e6" android:singleLine="true" android:ellipsize="end" android:includeFontPadding="false" android:layout_marginTop="1dp" android:importantForAccessibility="no" />
+      </LinearLayout>
+    </ViewFlipper>
+    <ViewFlipper android:layout_width="match_parent" android:layout_height="wrap_content" android:id="@+id/new_text_switch" android:animateFirstView="true" android:inAnimation="@anim/text_new">
+      <FrameLayout android:layout_width="match_parent" android:layout_height="wrap_content" />
+      <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="vertical">
+        <TextView android:id="@+id/title" android:layout_width="match_parent" android:layout_height="wrap_content" android:textSize="16sp" android:textStyle="bold" android:textColor="#ffffff" android:singleLine="true" android:ellipsize="end" android:text="Frosted Music" android:layout_marginTop="8dp" android:includeFontPadding="false" />
+        <TextView android:id="@+id/artist" android:layout_width="match_parent" android:layout_height="wrap_content" android:textSize="13sp" android:textColor="#dde1e6" android:singleLine="true" android:ellipsize="end" android:includeFontPadding="false" android:layout_marginTop="1dp" />
+      </LinearLayout>
+    </ViewFlipper>
+  </FrameLayout>
+  <include layout="@layout/player_controls" />
+</merge>

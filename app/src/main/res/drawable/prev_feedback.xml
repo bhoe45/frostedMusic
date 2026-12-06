@@ -1,0 +1,5 @@
+<animated-selector xmlns:android="http://schemas.android.com/apk/res/android">
+    <item android:id="@+id/prev_pressed_state" android:state_pressed="true" android:drawable="@drawable/prev_pressed"/>
+    <item android:id="@+id/prev_state" android:drawable="@drawable/prev"/>
+    <transition android:fromId="@id/prev_pressed_state" android:toId="@id/prev_state" android:drawable="@drawable/prev_pulse"/>
+</animated-selector>

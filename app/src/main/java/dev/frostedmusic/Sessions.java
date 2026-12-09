@@ -32,6 +32,9 @@ public class Sessions extends NotificationListenerService {
     @Override public void onNotificationPosted(android.service.notification.StatusBarNotification n) {
         if (Setup.SPOTIFY.equals(n.getPackageName())) PlayerWidget.refresh(this);
     }
+    @Override public void onNotificationRemoved(android.service.notification.StatusBarNotification n) {
+        if (Setup.SPOTIFY.equals(n.getPackageName())) PlayerWidget.refresh(this);
+    }
     private MediaSessionManager manager;
     private MediaController watched;
     private final MediaController.Callback updates = new MediaController.Callback() {

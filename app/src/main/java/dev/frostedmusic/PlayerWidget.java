@@ -69,7 +69,8 @@ public class PlayerWidget extends AppWidgetProvider {
     private static Runnable settle;
 
     private static String trackKey(MediaMetadata metadata) {
-        if (metadata == null) return null;
+        if (metadata == null || android.text.TextUtils.isEmpty(metadata.getDescription().getTitle())
+            || metadata.getDescription().getTitle().toString().trim().isEmpty()) return null;
         android.media.MediaDescription description = metadata.getDescription();
         String id = description.getMediaId();
         return id != null && !id.isEmpty() ? id :
@@ -93,32 +94,49 @@ public class PlayerWidget extends AppWidgetProvider {
         return state != null && (state.getState()==PlaybackState.STATE_PLAYING ||
             state.getState()==PlaybackState.STATE_BUFFERING || state.getState()==PlaybackState.STATE_CONNECTING);
     }
+    private static boolean available(MediaController controller) {
+        if(controller==null || trackKey(controller.getMetadata())==null) return false;
+        PlaybackState state=controller.getPlaybackState();
+        return state!=null && state.getState()!=PlaybackState.STATE_NONE
+            && state.getState()!=PlaybackState.STATE_ERROR
+            && state.getState()!=PlaybackState.STATE_STOPPED;
+    }
+    static boolean performCommand(Context c, Intent i) {
+        String action=i.getAction();
+        if(!"prev".equals(action) && !"next".equals(action) && !"play".equals(action)) return false;
+        MediaController controller=session(c);
+        if(!available(controller)) return false;
+        try {
+            MediaController.TransportControls t=controller.getTransportControls();
+            PlaybackState state=controller.getPlaybackState();
+            switch(action) {
+                case "prev": previousTap=android.os.SystemClock.elapsedRealtime(); t.skipToPrevious(); break;
+                case "next": previousTap=0; t.skipToNext(); break;
+                case "play":
+                    if(i.getBooleanExtra(RemoteViews.EXTRA_CHECKED,!playing(state))) t.play();
+                    else t.pause();
+                    break;
+            }
+            Context app=c.getApplicationContext();
+            retryAfter(app,"play".equals(action) ? 400 : 90);
+            return true;
+        } catch(RuntimeException e) { return false; }
+    }
     @Override public void onReceive(Context c,Intent i) {
         String action=i.getAction();
-        if ("prev".equals(action)||"next".equals(action)||"play".equals(action)) {
-            MediaController controller=session(c);
-            if (controller!=null) {
-                MediaController.TransportControls t=controller.getTransportControls();
-                PlaybackState state=controller.getPlaybackState();
-                switch(action) {
-                    case "prev": previousTap = android.os.SystemClock.elapsedRealtime(); t.skipToPrevious(); break;
-                    case "next": previousTap = 0; t.skipToNext(); break;
-                    case "play":
-                        if (i.getBooleanExtra(RemoteViews.EXTRA_CHECKED, !playing(state))) t.play();
-                        else t.pause();
-                        break;
-                }
+        if("prev".equals(action)||"next".equals(action)||"play".equals(action)) {
+            // Compatibility with controls that the launcher retained from the previous APK.
+            if(!performCommand(c,i)) {
+                Intent open=c.getPackageManager().getLaunchIntentForPackage(Setup.SPOTIFY);
+                if(open!=null) { try { c.startActivity(open.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)); }
+                    catch(RuntimeException ignored) {} }
+                refresh(c);
             }
-            if (controller == null) refresh(c);
-            else if (!"play".equals(action)) retryAfter(c, 90);
-            else new android.os.Handler(android.os.Looper.getMainLooper()).postDelayed(
-                () -> refresh(c.getApplicationContext()), 400);
         } else super.onReceive(c,i);
     }
     private static PendingIntent command(Context c,String action) {
-        // The launcher fills EXTRA_CHECKED when dispatching the toggle response.
-        int mutability = "play".equals(action) ? PendingIntent.FLAG_MUTABLE : PendingIntent.FLAG_IMMUTABLE;
-        return PendingIntent.getBroadcast(c,0,new Intent(c,PlayerWidget.class).setAction(action),
+        int mutability="play".equals(action) ? PendingIntent.FLAG_MUTABLE : PendingIntent.FLAG_IMMUTABLE;
+        return PendingIntent.getActivity(c,10,new Intent(c,ControlActivity.class).setAction(action),
             mutability | PendingIntent.FLAG_UPDATE_CURRENT);
     }
     @Override public void onUpdate(Context c,AppWidgetManager m,int[] ids) { refresh(c); }
@@ -142,12 +160,21 @@ public class PlayerWidget extends AppWidgetProvider {
             clearMotion(); displayedImages = null; displayedTrack = null; previousTap = 0;
             return;
         }
+        LastSong saved=LastSong.load(c);
+        if(saved!=null && saved.hasArt) {
+            knownTracks.put(saved.key,saved.signature);
+            covers.put(saved.signature,saved.images[0]);
+        }
         MediaController controller=session(c);
+        boolean live=available(controller);
         MediaMetadata meta= controller==null ? null : controller.getMetadata();
         PlaybackState state= controller==null ? null : controller.getPlaybackState();
+        boolean retained=trackKey(meta)==null;
+        if(retained) meta=saved==null ? null : saved.metadata();
+        if(!live) state=null;
         boolean ready=Setup.allowed(c);
         Intent spotify = c.getPackageManager().getLaunchIntentForPackage(Setup.SPOTIFY);
-        Intent open = ready ? spotify : null;
+        Intent open = spotify;
         if (open==null) open=new Intent(c,Setup.class);
         PendingIntent launch=PendingIntent.getActivity(c,1,open,PendingIntent.FLAG_IMMUTABLE|PendingIntent.FLAG_UPDATE_CURRENT);
         Bitmap art=null;
@@ -161,7 +188,7 @@ public class PlayerWidget extends AppWidgetProvider {
             retryAfter(c, 100); return;
         }
         boolean changed = key != null && displayedTrack != null && !key.equals(displayedTrack);
-        if (moving && !changed && key != null) return;
+        if (live && moving && !changed && key != null) return;
         Artwork.Sample sample = null;
         if (meta != null) {
             for (String field : ART_FIELDS) {
@@ -186,7 +213,7 @@ public class PlayerWidget extends AppWidgetProvider {
         boolean looksOld = changed && displayedHasArt && signature == displayedSignature && !sameAlbum && !cached;
         boolean timeout = now - waitStart >= 2200;
         if (key == null) usable = false;
-        if (!usable && key != null) {
+        if (!retained && !usable && key != null) {
             pollForCover(c, now - waitStart);
             // Briefly keep the complete outgoing card. After that show the new title
             // over the previous palette, with retries still running until art arrives.
@@ -195,7 +222,7 @@ public class PlayerWidget extends AppWidgetProvider {
         } else if (!forceRefresh && changed && !timeout && (looksOld || (!cached && now - candidateSince < 100))) {
             retryAfter(c, 100); return;
         }
-        Bitmap images = usable ? covers.get(signature) : neutral;
+        Bitmap images = usable ? covers.get(signature) : retained && saved!=null ? saved.images[0] : neutral;
         if (usable && images == null) {
             prepare(c, art, signature);
             if(!forceRefresh)return;
@@ -203,7 +230,7 @@ public class PlayerWidget extends AppWidgetProvider {
         }
         boolean gotLateArt = key != null && key.equals(displayedTrack) && usable &&
             (!displayedHasArt || displayedSignature != signature);
-        boolean transition = !forceRefresh && (changed || gotLateArt) && displayedImages != null && usable &&
+        boolean transition = live && !retained && !forceRefresh && (changed || gotLateArt) && displayedImages != null && usable &&
             android.animation.ValueAnimator.areAnimatorsEnabled() &&
             c.getSystemService(android.os.PowerManager.class).isInteractive();
         Bitmap oldImages = displayedImages;
@@ -237,6 +264,13 @@ public class PlayerWidget extends AppWidgetProvider {
         displayedTitle = styled(title != null ? title : ready ? "Open Spotify" : "Set up widget", Typeface.BOLD);
         displayedArtist = styled(artist != null ? artist : meta != null ? "" :
             ready ? "Start a song" : "Allow notification access", Typeface.NORMAL);
+        if(!retained && key!=null) {
+            LastSong snapshot=LastSong.remember(key,title,artist,album,signature,usable,new Bitmap[]{images});
+            if(snapshot!=null) {
+                Context app=c.getApplicationContext();
+                worker.execute(() -> snapshot.save(app));
+            }
+        }
         views.setTextViewText(R.id.title, displayedTitle);
         views.setTextViewText(R.id.artist, displayedArtist);
         views.setOnClickPendingIntent(R.id.card,launch);
@@ -244,11 +278,11 @@ public class PlayerWidget extends AppWidgetProvider {
         views.setCompoundButtonChecked(R.id.play, playing(state));
         views.setContentDescription(R.id.play,playing(state) ? "Pause" : "Play");
         views.setOnCheckedChangeResponse(R.id.play, RemoteViews.RemoteResponse.fromPendingIntent(
-            controller == null ? launch : command(c,"play")));
+            !live ? launch : command(c,"play")));
         int[] controls={R.id.prev,R.id.next};
         String[] names={"prev","next"};
         for (int j=0;j<controls.length;j++) {
-            views.setOnClickPendingIntent(controls[j],controller==null ? launch : command(c,names[j]));
+            views.setOnClickPendingIntent(controls[j],!live ? launch : command(c,names[j]));
         }
         views.setViewVisibility(R.id.spotify_icon, spotify == null ? View.GONE : View.VISIBLE);
         if (spotify != null) {

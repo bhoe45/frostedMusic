@@ -19,3 +19,6 @@ Repeat alignment after moving/resizing the widget or changing wallpaper. The bac
 GitHub Actions builds on every push. Download FrostedMusic-APK under the completed run’s artifacts and extract app-debug.apk. Local builds require JDK 17, Android SDK 35 and Gradle 8.9: run `gradle :app:assembleDebug`.
 
 This app uses the separate package `dev.frostedmusic`.
+
+## Last played song
+Version 1.1 saves the last song title, artist and artwork across session loss and app restarts. When Spotify has no usable playback session, play/previous/next open Spotify. Existing wallpaper settings are preserved.

@@ -84,11 +84,14 @@ public class LastSongTest {
     @Test public void neverUsesAnotherPlayersActiveSession(){
         MediaSession session=new MediaSession(context,"widget-test");
         try {
-            session.setPlaybackState(new PlaybackState.Builder().setState(PlaybackState.STATE_PLAYING,0,1).build());
+
             MediaController active=session.getController();
+            org.robolectric.shadows.ShadowMediaController shadow=org.robolectric.shadow.api.Shadow.extract(active);
+            shadow.setPackageName(Setup.MYSPOT);
+            shadow.setPlaybackState(new PlaybackState.Builder().setState(PlaybackState.STATE_PLAYING,0,1).build());
             java.util.List<MediaController> list=java.util.Collections.singletonList(active);
             assertNull(Sessions.find(list,"other.music.app"));
-            assertSame(active,Sessions.find(list,active.getPackageName()));
+            assertSame(active,Sessions.find(list,Setup.MYSPOT));
         } finally {session.release();}
     }
 }

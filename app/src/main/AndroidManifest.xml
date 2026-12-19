@@ -1,8 +1,8 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
- <queries><package android:name="com.spotify.music"/></queries>
+ <queries><package android:name="com.spotify.music"/><intent><action android:name="android.intent.action.MAIN"/><category android:name="android.intent.category.LAUNCHER"/></intent></queries>
  <application android:label="Frosted Music" android:theme="@android:style/Theme.Material.NoActionBar" android:allowBackup="false">
   <activity android:name=".ControlActivity" android:exported="false" android:theme="@android:style/Theme.NoDisplay" android:excludeFromRecents="true"/>
-  <activity android:name=".Setup" android:exported="true"><intent-filter><action android:name="android.intent.action.MAIN"/><category android:name="android.intent.category.LAUNCHER"/></intent-filter></activity>
+  <activity android:name=".Setup" android:exported="true"><intent-filter><action android:name="android.appwidget.action.APPWIDGET_CONFIGURE"/></intent-filter><intent-filter><action android:name="android.intent.action.MAIN"/><category android:name="android.intent.category.LAUNCHER"/></intent-filter></activity>
   <activity android:name=".WallpaperSetup" android:exported="true">
    <intent-filter><action android:name="android.appwidget.action.APPWIDGET_CONFIGURE"/></intent-filter>
   </activity>

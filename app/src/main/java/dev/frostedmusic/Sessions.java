@@ -15,7 +15,7 @@ public class Sessions extends NotificationListenerService {
         catch (SecurityException e) { return null; }
         if (active == null) return null;
         for (android.service.notification.StatusBarNotification n : active) {
-            if (!Setup.SPOTIFY.equals(n.getPackageName()) ||
+            if (!controller.getPackageName().equals(n.getPackageName()) ||
                 !n.getNotification().extras.containsKey(android.app.Notification.EXTRA_MEDIA_SESSION)) continue;
             android.os.Bundle extras = n.getNotification().extras;
             if (!controller.getSessionToken().equals(extras.getParcelable(android.app.Notification.EXTRA_MEDIA_SESSION)) ||
@@ -30,26 +30,45 @@ public class Sessions extends NotificationListenerService {
         return null;
     }
     @Override public void onNotificationPosted(android.service.notification.StatusBarNotification n) {
-        if (Setup.SPOTIFY.equals(n.getPackageName())) PlayerWidget.refresh(this);
+        PlayerWidget.refreshPackage(this,n.getPackageName());
     }
     @Override public void onNotificationRemoved(android.service.notification.StatusBarNotification n) {
-        if (Setup.SPOTIFY.equals(n.getPackageName())) PlayerWidget.refresh(this);
+        PlayerWidget.refreshPackage(this,n.getPackageName());
     }
     private MediaSessionManager manager;
-    private MediaController watched;
-    private final MediaController.Callback updates = new MediaController.Callback() {
-        @Override public void onMetadataChanged(MediaMetadata m) { PlayerWidget.refresh(Sessions.this); }
-        @Override public void onPlaybackStateChanged(PlaybackState s) { PlayerWidget.refresh(Sessions.this); }
-        @Override public void onSessionDestroyed() { PlayerWidget.refresh(Sessions.this); }
-    };
-    static MediaController spotify(List<MediaController> sessions) {
-        for (MediaController c : sessions) if (Setup.SPOTIFY.equals(c.getPackageName())) return c;
-        return null;
+    private final java.util.Map<MediaController,MediaController.Callback> watched=new java.util.HashMap<>();
+    private void unwatch(){
+        watched.forEach((controller,callback)->controller.unregisterCallback(callback));
+        watched.clear();
+    }
+    static MediaController find(List<MediaController> sessions,String player) {
+        MediaController first=null;
+        for(MediaController c:sessions) if(player.equals(c.getPackageName())){
+            if(first==null) first=c;
+            PlaybackState state=c.getPlaybackState();
+            if(state!=null && state.getState()==PlaybackState.STATE_PLAYING) return c;
+        }
+        return first;
+    }
+    static void rebind(android.content.Context c){
+        if(connected!=null && connected.manager!=null) {
+            try { connected.watch(connected.manager.getActiveSessions(new ComponentName(c,Sessions.class))); return; }
+            catch(SecurityException ignored) {}
+        }
+        PlayerWidget.refresh(c);
     }
     private void watch(List<MediaController> list) {
-        if (watched != null) watched.unregisterCallback(updates);
-        watched = spotify(list);
-        if (watched != null) watched.registerCallback(updates);
+        unwatch();
+        for(MediaController controller:list) {
+            String pkg=controller.getPackageName();
+            if(!PlayerWidget.selected(this,pkg)) continue;
+            MediaController.Callback callback=new MediaController.Callback(){
+                @Override public void onMetadataChanged(MediaMetadata m){PlayerWidget.refreshPackage(Sessions.this,pkg);}
+                @Override public void onPlaybackStateChanged(PlaybackState s){PlayerWidget.refreshPackage(Sessions.this,pkg);}
+                @Override public void onSessionDestroyed(){PlayerWidget.refreshPackage(Sessions.this,pkg);}
+            };
+            controller.registerCallback(callback); watched.put(controller,callback);
+        }
         PlayerWidget.refresh(this);
     }
     private final MediaSessionManager.OnActiveSessionsChangedListener changes = this::watch;
@@ -64,9 +83,9 @@ public class Sessions extends NotificationListenerService {
     private void detach() {
         if (connected == this) connected = null;
         if (manager != null) manager.removeOnActiveSessionsChangedListener(changes);
-        if (watched != null) watched.unregisterCallback(updates);
+        unwatch();
         manager = null;
-        watched = null;
+
     }
     @Override public void onListenerDisconnected() { detach(); PlayerWidget.refresh(this); super.onListenerDisconnected(); }
     @Override public void onDestroy() { detach(); super.onDestroy(); }

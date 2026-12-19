@@ -5,7 +5,7 @@ import android.graphics.Bitmap;
 import android.media.MediaMetadata;
 import java.io.File;
 import java.io.FileOutputStream;
-import java.lang.reflect.Field;
+import android.media.session.*;
 import org.junit.*;
 import org.junit.runner.RunWith;
 import org.robolectric.RobolectricTestRunner;
@@ -21,21 +21,34 @@ public class LastSongTest {
         context=RuntimeEnvironment.getApplication();
         new File(context.getFilesDir(),"last-song-v1").delete();
         resetProcess();
-        LastSong.load(context);
+        store.load(context);
     }
-    private void resetProcess() throws Exception {
-        Field loaded=LastSong.class.getDeclaredField("loaded"); loaded.setAccessible(true); loaded.set(null,false);
-        Field current=LastSong.class.getDeclaredField("current"); current.setAccessible(true); current.set(null,null);
+    LastSong.Store store;
+    private void resetProcess(){store=new LastSong.Store(Setup.SPOTIFY);}
+    @Test public void twoWidgetsKeepIndependentPlayers(){
+        Setup.select(context,101,Setup.MYSPOT);
+        assertEquals(Setup.SPOTIFY,Setup.selected(context,102));
+        Setup.select(context,102,"test.other");
+        assertEquals(Setup.MYSPOT,Setup.selected(context,101));
+        Setup.select(context,101,null);
+        assertEquals("test.other",Setup.selected(context,102));
+    }
+    @Test public void sameTrackIdDoesNotMixPlayersAfterRestart(){
+        store.save(context,song("same",12));
+        store=new LastSong.Store(Setup.MYSPOT);
+        store.save(context,song("same",99));
+        assertEquals(12,new LastSong.Store(Setup.SPOTIFY).load(context).signature);
+        assertEquals(99,new LastSong.Store(Setup.MYSPOT).load(context).signature);
     }
     private LastSong song(String id, long signature) {
         Bitmap image=Bitmap.createBitmap(12,12,Bitmap.Config.ARGB_8888);
         image.eraseColor(0xff998877);
-        return LastSong.remember(id,"Title "+id,"Artist","Album",signature,true,new Bitmap[]{image});
+        return store.remember(id,"Title "+id,"Artist","Album",signature,true,new Bitmap[]{image});
     }
     @Test public void restoresMetadataAndArtAfterProcessRestart() throws Exception {
-        song("a",42).save(context);
+        store.save(context,song("a",42));
         resetProcess();
-        LastSong result=LastSong.load(context);
+        LastSong result=store.load(context);
         assertNotNull(result); assertEquals("a",result.key); assertTrue(result.hasArt);
         assertEquals(42,result.signature); assertEquals(12,result.images[0].getWidth());
         assertEquals("Title a",result.metadata().getDescription().getTitle().toString());
@@ -43,28 +56,39 @@ public class LastSongTest {
     }
     @Test public void emptyMetadataCannotEraseLastSong() {
         LastSong previous=song("a",42);
-        assertNull(LastSong.remember(null,null,null,null,0,false,null));
-        assertNull(LastSong.remember("b","  ",null,null,0,false,null));
-        assertSame(previous,LastSong.load(context));
+        assertNull(store.remember(null,null,null,null,0,false,null));
+        assertNull(store.remember("b","  ",null,null,0,false,null));
+        assertSame(previous,store.load(context));
     }
     @Test public void delayedOlderWriteCannotReplaceNewSong() throws Exception {
         LastSong older=song("a",1), newer=song("b",2);
-        newer.save(context); older.save(context); resetProcess();
-        assertEquals("b",LastSong.load(context).key);
+        store.save(context,newer); store.save(context,older); resetProcess();
+        assertEquals("b",store.load(context).key);
     }
     @Test public void identicalRefreshDoesNotQueueAnotherDiskWrite() {
         LastSong first=song("a",1);
-        assertNull(song("a",1)); assertSame(first,LastSong.load(context));
+        assertNull(song("a",1)); assertSame(first,store.load(context));
     }
     @Test public void damagedSnapshotFallsBackWithoutCrashing() throws Exception {
         try(FileOutputStream out=new FileOutputStream(new File(context.getFilesDir(),"last-song-v1"))) {
             out.write(new byte[]{0,0,0,1,0});
         }
-        resetProcess(); assertNull(LastSong.load(context));
+        resetProcess(); assertNull(store.load(context));
     }
     @Test public void controlsReportUnavailableSession() {
         assertFalse(PlayerWidget.performCommand(context,new android.content.Intent().setAction("play")));
         assertFalse(PlayerWidget.performCommand(context,new android.content.Intent().setAction("next")));
         assertFalse(PlayerWidget.performCommand(context,new android.content.Intent().setAction("prev")));
+    }
+
+    @Test public void neverUsesAnotherPlayersActiveSession(){
+        MediaSession session=new MediaSession(context,"widget-test");
+        try {
+            session.setPlaybackState(new PlaybackState.Builder().setState(PlaybackState.STATE_PLAYING,0,1).build());
+            MediaController active=session.getController();
+            java.util.List<MediaController> list=java.util.Collections.singletonList(active);
+            assertNull(Sessions.find(list,"other.music.app"));
+            assertSame(active,Sessions.find(list,active.getPackageName()));
+        } finally {session.release();}
     }
 }

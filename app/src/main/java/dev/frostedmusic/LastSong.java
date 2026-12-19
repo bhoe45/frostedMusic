@@ -13,17 +13,30 @@ final class LastSong {
     final long signature;
     final boolean hasArt;
     final Bitmap[] images;
-    private static boolean loaded;
-    private static volatile LastSong current;
+
+
     LastSong(String key, String title, String artist, String album, long signature,
              boolean hasArt, Bitmap[] images) {
         this.key=key; this.title=title; this.artist=artist; this.album=album;
         this.signature=signature; this.hasArt=hasArt; this.images=images;
     }
-    private static AtomicFile file(Context c) {
-        return new AtomicFile(new File(c.getFilesDir(), "last-song-v1"));
+    MediaMetadata metadata() {
+        return new MediaMetadata.Builder()
+            .putString(MediaMetadata.METADATA_KEY_MEDIA_ID,key)
+            .putString(MediaMetadata.METADATA_KEY_TITLE,title)
+            .putString(MediaMetadata.METADATA_KEY_ARTIST,artist)
+            .putString(MediaMetadata.METADATA_KEY_ALBUM,album).build();
     }
-    static LastSong load(Context c) {
+
+    static final class Store {
+    private final String player;
+    private boolean loaded;
+    private volatile LastSong current;
+    Store(String player) { this.player=player; }
+    private AtomicFile file(Context c) {
+        return new AtomicFile(new File(c.getFilesDir(), Setup.SPOTIFY.equals(player)?"last-song-v1":"last-song-v1-"+player));
+    }
+    LastSong load(Context c) {
         if (loaded) return current;
         loaded=true;
         try (DataInputStream in=new DataInputStream(file(c).openRead())) {
@@ -45,14 +58,7 @@ final class LastSong {
         } catch(IOException | RuntimeException ignored) { /* Keep the normal first-use card. */ }
         return current;
     }
-    MediaMetadata metadata() {
-        return new MediaMetadata.Builder()
-            .putString(MediaMetadata.METADATA_KEY_MEDIA_ID,key)
-            .putString(MediaMetadata.METADATA_KEY_TITLE,title)
-            .putString(MediaMetadata.METADATA_KEY_ARTIST,artist)
-            .putString(MediaMetadata.METADATA_KEY_ALBUM,album).build();
-    }
-    static LastSong remember(String key, CharSequence title, CharSequence artist, String album,
+    LastSong remember(String key, CharSequence title, CharSequence artist, String album,
                              long signature, boolean hasArt, Bitmap[] images) {
         if(key==null || title==null || title.toString().trim().isEmpty()) return null;
         String t=title.toString(), a=artist==null ? "" : artist.toString(), al=album==null ? "" : album;
@@ -61,16 +67,16 @@ final class LastSong {
             && old.album.equals(al) && old.signature==signature && old.hasArt==hasArt) return null;
         return current=new LastSong(key,t,a,al,signature,hasArt,images);
     }
-    void save(Context c) {
-        if(current!=this) return; // A newer song already superseded this queued write.
+    void save(Context c,LastSong song) {
+        if(current!=song) return; // A newer song already superseded this queued write.
         AtomicFile target=file(c);
         FileOutputStream stream=null;
         try {
             stream=target.startWrite();
             DataOutputStream out=new DataOutputStream(stream);
-            out.writeInt(1); out.writeUTF(key); out.writeUTF(title); out.writeUTF(artist); out.writeUTF(album);
-            out.writeLong(signature); out.writeBoolean(hasArt); out.writeInt(images.length);
-            for(Bitmap image:images) {
+            out.writeInt(1); out.writeUTF(song.key); out.writeUTF(song.title); out.writeUTF(song.artist); out.writeUTF(song.album);
+            out.writeLong(song.signature); out.writeBoolean(song.hasArt); out.writeInt(song.images.length);
+            for(Bitmap image:song.images) {
                 ByteArrayOutputStream bytes=new ByteArrayOutputStream();
                 if(!image.compress(Bitmap.CompressFormat.PNG,100,bytes)) throw new IOException("PNG encoding failed");
                 out.writeInt(bytes.size()); bytes.writeTo(out);
@@ -80,4 +86,5 @@ final class LastSong {
             if(stream!=null) target.failWrite(stream);
         }
     }
+}
 }
